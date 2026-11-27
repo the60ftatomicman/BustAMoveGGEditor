@@ -9,7 +9,7 @@ from app.controls.background_selector import background_selector
 from app.controls.level_selector import level_selector
 from app.controls.rom_selector import rom_selector
 from app.controls.gridsize_selector import gridsize_selector,CONST_DEFAULT_CELL_SIZE
-from .canvas_grid import PixelGridCanvas
+from .controls.canvas_grid import Bubble_Canvas
 
 DEFAULT_GRID_ROWS    = 9
 DEFAULT_GRID_COLUMNS = 8
@@ -63,27 +63,12 @@ class EditorApp(tk.Tk):
 
         self.cellsize_control   = gridsize_selector(self.frame_toolbar,r=2,c=0)
         self.cellsize_control.element.bind("<<ComboboxSelected>>", self._on_cell_size_changed)
-        ## TBD
-        #palette_frame = tk.Frame(self, padx=8)
-        #palette_frame.pack(side=tk.TOP, fill=tk.X, pady=(0, 8))
-        #self.palette = ColorPalette(palette_frame, on_color_selected=self._on_color_selected,colors=self.palette_colors.getPalettesAsRGBHex())
-        #self.palette.pack(side=tk.LEFT)
-
-        #clear_button = tk.Button(toolbar, text="Clear", command=self._on_clear)
-        #clear_button.pack(side=tk.LEFT)
-
-        #outline_button = tk.Button(toolbar, text="Outline color...", command=self._on_pick_outline_color)
-        #outline_button.pack(side=tk.LEFT, padx=(8, 0))
-
-        #canvas_bg_button = tk.Button(toolbar, text="Canvas background...", command=self._on_pick_canvas_bg_color)
-        #canvas_bg_button.pack(side=tk.LEFT, padx=(8, 0))
 
     def _build_canvas(self):
         self.frame_canvas = tk.Frame(self, padx=8, pady=8,borderwidth=2, relief="ridge")
         self.frame_canvas.grid(row=1,column=0,columnspan=2)
         self.palette_control = palette_selector(self.frame_canvas,r=0,c=0)
-        #canvas_frame = tk.Frame(self, padx=8, pady=8)
-        #canvas_frame.pack(side=tk.TOP)
+        self.bubble_control = Bubble_Canvas(self.frame_canvas,r=0,c=1)
         #self.grid_canvas = PixelGridCanvas(
         #    canvas_frame,
         #    rows=DEFAULT_GRID_ROWS,

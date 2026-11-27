@@ -12,6 +12,20 @@ layout.
 """
 import tkinter as tk
 
+from app.controls.section import section
+
+class Bubble_Canvas(section):
+    def __init__(self,parentFrame:tk.Frame=None,r:int=0,c:int=0):
+        super().__init__(name=self.__class__.__name__,parentFrame=parentFrame,r=r,c=c)
+        self.element = None
+        self.bubbles = []
+        self.element = tk.Canvas(
+            self.frame, 
+            width = 100, 
+            height= 100,
+            highlightthickness=1
+        )
+        self.element.grid(row=0, column=0, padx=(0, 8))
 
 class PixelGridCanvas(tk.Canvas):
     """A tkinter Canvas that renders and manages an editable pixel grid."""
