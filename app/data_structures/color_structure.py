@@ -38,6 +38,12 @@ class Colors:
         rgbStr = ",".join(rgbTpl)
         return f"GG: [{ggStr}]\r\n RGB: [{rgbStr}] HEXRGB:[{self.toRGBHEX()}]"
 
+    def __eq__(self,other):
+        """
+        Colors are equal when they are the same Game Gear color, since that is what goes in the ROM.
+        """
+        return isinstance(other,Colors) and self.toGGTuple() == other.toGGTuple()
+
     def fromGameGearBytes(self,b1:str,b2:str):
         """
         Converts two individual Game Gear bytes into an RGB tuple.
@@ -62,7 +68,7 @@ class Colors:
             ColorType.HEXRGB:   f"{green_int:02X}"
         }
         self.blue = {
-            ColorType.GameGear: blue_int,
+            ColorType.GameGear: blue_4bit,
             ColorType.RGB:      blue_int,
             ColorType.HEXRGB:   f"{blue_int:02X}"
         }

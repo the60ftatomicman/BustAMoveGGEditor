@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import tkinter as tk
 from tkinter import ttk,colorchooser
 from app.controls.section import section
+from app.data_structures.color_structure import Colors
 from PIL import Image, ImageDraw, ImageTk
 
 SWATCH_SPRITE_SIZE  = 16
@@ -76,18 +77,28 @@ class palette_selector(section):
             self.element.config(height=SWATCH_PITCH * len(self.colors) + SWATCH_PADDING)
 
     def _edit_selected_color(self, event):
+        if not self._items: # No ROM loaded yet
+            return
         picked_color = colorchooser.askcolor(color=self.current_color, title="Choose color")[1]
         if picked_color:
-            for index, (item_id, _color) in enumerate(self._items):
+            for index, (item_id, palette_entry) in enumerate(self._items):
                 if item_id == self.current_id:
-                    self.current_color = picked_color.color.data.toRGBHEX()
+                    # The Game Gear has fewer colors than the picker, so read the
+                    # color back from its GG bytes to show what the game will show.
+                    picked = Colors()
+                    picked.fromRGBHex(picked_color)
+                    byte1, byte2 = picked.toGGTuple()
+                    new_color = Colors()
+                    new_color.fromGameGearBytes(byte2, byte1)
+                    palette_entry.color.data = new_color
+
+                    self.current_color = new_color.toRGBHEX()
                     self.current.config(bg=self.current_color)
 
-                    sprite = ImageTk.PhotoImage(self._generate_sprite(picked_color))
+                    sprite = ImageTk.PhotoImage(self._generate_sprite(self.current_color))
                     self._sprites[index] = sprite
                     self.element.itemconfigure(item_id, image=sprite)
-                    self._items[index] = (item_id, picked_color)
-                    self.colors[index] = picked_color
+                    self.element.event_generate("<<PaletteChanged>>")
                     break
 
     def _on_swatch_canvas_click(self, event):

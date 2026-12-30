@@ -21,6 +21,11 @@ class TrackableData():
         """Only ever return the CURRENT value for data."""
         return self._data[TrackableDataStatus.Current]
 
+    @property
+    def original(self) -> Any:
+        """The first value that was set, before any changes."""
+        return self._data[TrackableDataStatus.Initial]
+
     @data.setter
     def data(self, value: Any):
         """On our first setting, we set the Initial value, otherwise we set CURRENT"""

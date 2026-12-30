@@ -1,157 +1,104 @@
-"""Pixel grid canvas widget built on tkinter Canvas.
+"""The bubble grid for the selected level.
 
-Displays a rows x columns grid of cells (each dimension is expected to be a
-multiple of 8) that the user can click, or click-and-drag, to paint with the
-currently selected color. Rows and columns may differ, so the grid does not
-need to be square.
-
-The grid is "askewed": odd rows (1-indexed: 1, 3, 5, ...) contain the full
-`columns` count, while even rows (1-indexed: 2, 4, 6, ...) contain one fewer
-column and are indented by half a cell width, giving a brick-like offset
-layout.
+Rows alternate between 8 and 7 bubbles, and the 7-bubble rows are indented by
+half a cell. Bubbles are kept as one flat list, in the same order as the ROM.
 """
 import tkinter as tk
 
 from app.controls.section import section
+from app.data_structures.bubble_types import BUBBLE_LOOKUP, EMPTY_BUBBLE
+
+UNKNOWN_BUBBLE_COLOR = "#888888"
+
+def draw_bubble(canvas:tk.Canvas,x:int,y:int,size:int,code:str,palette:list,tag:str):
+    """Draw one bubble with its top left corner at x,y. Empty bubbles draw nothing."""
+    if code == EMPTY_BUBBLE:
+        return
+    bubble = BUBBLE_LOOKUP.get(code)
+    color  = UNKNOWN_BUBBLE_COLOR
+    label  = code if bubble is None else bubble.label
+    if bubble is not None and bubble.palette_index < len(palette):
+        color = palette[bubble.palette_index].color.data.toRGBHEX()
+    canvas.create_oval(x+1, y+1, x+size-1, y+size-1, fill=color, outline="#FFFFFF", tags=tag)
+    if label:
+        # Pick black or white text, whichever is easier to read on this color
+        r, g, b    = (int(color[i:i+2], 16) for i in (1, 3, 5))
+        text_color = "#000000" if (r*299 + g*587 + b*114) / 1000 > 128 else "#FFFFFF"
+        # A negative font size is in pixels rather than points
+        canvas.create_text(x+size/2, y+size/2, text=label, fill=text_color, font=("TkDefaultFont", -max(6, size*6//10), "bold"), tags=tag)
 
 class Bubble_Canvas(section):
-    def __init__(self,parentFrame:tk.Frame=None,r:int=0,c:int=0):
+    """Left click or drag paints the current bubble. Right click or drag erases."""
+    CELL_COLOR       = "#000000"
+    OUTLINE_COLOR    = "#6B015D"
+    BACKGROUND_COLOR = "#333333"
+
+    def __init__(self,parentFrame:tk.Frame=None,r:int=0,c:int=0,rows:int=9,columns:int=8,cell_size:int=24,on_paint=None):
         super().__init__(name=self.__class__.__name__,parentFrame=parentFrame,r=r,c=c)
-        self.element = None
-        self.bubbles = []
-        self.element = tk.Canvas(
-            self.frame, 
-            width = 100, 
-            height= 100,
-            highlightthickness=1
-        )
+        self.rows           = rows
+        self.columns        = columns
+        self.cell_size      = cell_size
+        self.on_paint       = on_paint # Called with (bubble index, bubble code)
+        self.bubbles        = []       # Empty until a level is shown
+        self.palette        = []
+        self.current_bubble = EMPTY_BUBBLE
+
+        self.element = tk.Canvas(self.frame, highlightthickness=0, bg=self.BACKGROUND_COLOR)
         self.element.grid(row=0, column=0, padx=(0, 8))
+        for event in ("<Button-1>", "<B1-Motion>"):
+            self.element.bind(event, lambda e: self._paint_at(e.x, e.y, self.current_bubble))
+        for event in ("<Button-3>", "<B3-Motion>"):
+            self.element.bind(event, lambda e: self._paint_at(e.x, e.y, EMPTY_BUBBLE))
+        self._draw()
 
-class PixelGridCanvas(tk.Canvas):
-    """A tkinter Canvas that renders and manages an editable pixel grid."""
+    def set_level(self,bubbles:list,palette:list):
+        self.bubbles = list(bubbles)
+        self.palette = palette
+        self._draw()
 
-    DEFAULT_BG_COLOR     = "#000000"
-    DEFAULT_OUTLINE_COLOR = "#6B015D"
-    DEFAULT_CANVAS_BG_COLOR = "#333333"
-    
-    def __init__(self, master, rows=10, columns=10, cell_size=16, bg_color=DEFAULT_BG_COLOR,
-                 outline_color=DEFAULT_OUTLINE_COLOR, canvas_bg_color=DEFAULT_CANVAS_BG_COLOR, **kwargs):
-        width  = columns * cell_size
-        height = rows    * cell_size
-        super().__init__(master, width=width, height=height, highlightthickness=0, bg=canvas_bg_color, **kwargs)
+    def set_cell_size(self,cell_size:int):
+        self.cell_size = cell_size
+        self._draw()
 
-        self.rows          = rows
-        self.columns       = columns
-        self.cell_size     = cell_size
-        self.default_color = bg_color
-        self.current_color = "#000000"
-        self.outline_color = outline_color
-
-        # cell_colors[row][col] -> hex color string currently painted
-        # (rows have varying lengths; see _row_columns)
-        self.cell_colors = [[self.default_color for _ in range(self._row_columns(row))] for row in range(rows)]
-        # cell_ids[row][col] -> canvas rectangle item id
-        self.cell_ids = [[None for _ in range(self._row_columns(row))] for row in range(rows)]
-
-        self._draw_grid()
-
-        self.bind("<Button-1>", self._on_click)
-        self.bind("<B1-Motion>", self._on_click)
-
-    def _row_columns(self, row):
-        """Number of columns in the given 0-indexed row.
-
-        Even indices (1-indexed odd rows) get the full column count; odd
-        indices (1-indexed even rows) get one fewer column.
-        """
+    def _row_columns(self,row:int):
         return self.columns if row % 2 == 0 else self.columns - 1
 
-    def _row_offset(self, row):
-        """X pixel offset applied to the given 0-indexed row."""
+    def _row_offset(self,row:int):
         return 0 if row % 2 == 0 else self.cell_size // 2
 
-    def _draw_grid(self):
-        self.delete("all")
-        for row in range(self.rows):
-            offset = self._row_offset(row)
-            for col in range(self._row_columns(row)):
-                x0 = offset + col * self.cell_size
-                y0 = row * self.cell_size
-                x1 = x0 + self.cell_size
-                y1 = y0 + self.cell_size
-                color = self.cell_colors[row][col]
-                cell_id = self.create_rectangle(x0, y0, x1, y1, fill=color, outline=self.outline_color)
-                self.cell_ids[row][col] = cell_id
+    def _index(self,row:int,col:int):
+        """Position in the flat bubble list. Every two rows hold 8 + 7 bubbles."""
+        return (row // 2) * (2 * self.columns - 1) + (row % 2) * self.columns + col
 
-    def _on_click(self, event):
-        row = event.y // self.cell_size
-        if not (0 <= row < self.rows):
+    def _draw(self):
+        self.element.delete("all")
+        self.element.config(width=self.columns * self.cell_size, height=self.rows * self.cell_size)
+        for row in range(self.rows):
+            for col in range(self._row_columns(row)):
+                x = self._row_offset(row) + col * self.cell_size
+                y = row * self.cell_size
+                self.element.create_rectangle(x, y, x+self.cell_size, y+self.cell_size, fill=self.CELL_COLOR, outline=self.OUTLINE_COLOR)
+                self._draw_bubble(row, col)
+
+    def _draw_bubble(self,row:int,col:int):
+        index = self._index(row, col)
+        tag   = f"bubble{index}"
+        self.element.delete(tag)
+        if index < len(self.bubbles):
+            x = self._row_offset(row) + col * self.cell_size
+            draw_bubble(self.element, x, row * self.cell_size, self.cell_size, self.bubbles[index], self.palette, tag)
+
+    def _paint_at(self,x:int,y:int,code:str):
+        row = y // self.cell_size
+        if not 0 <= row < self.rows:
             return
-        offset = self._row_offset(row)
-        col = (event.x - offset) // self.cell_size
-        if 0 <= col < self._row_columns(row):
-            self.paint_cell(row, int(col), self.current_color)
-
-    def paint_cell(self, row, col, color):
-        """Set the color of a single cell, updating both state and canvas."""
-        self.cell_colors[row][col] = color
-        cell_id = self.cell_ids[row][col]
-        if cell_id is not None:
-            self.itemconfig(cell_id, fill=color)
-
-    def set_current_color(self, color):
-        """Set the color that will be used for subsequent clicks."""
-        self.current_color = color
-
-    def set_outline_color(self, color):
-        """Change the outline color drawn around every cell."""
-        self.outline_color = color
-        self._draw_grid()
-
-    def set_canvas_bg_color(self, color):
-        """Change the canvas's own background color (shown around/between cells)."""
-        self.config(bg=color)
-
-    def clear(self, color=None):
-        """Reset every cell to `color` (or the canvas default)."""
-        color = color or self.default_color
-        for row in range(self.rows):
-            for col in range(self._row_columns(row)):
-                self.paint_cell(row, col, color)
-
-    def resize_grid(self, rows, columns, cell_size=None):
-        """Rebuild the grid at a new size, discarding current painted state."""
-        self.rows = rows
-        self.columns = columns
-        if cell_size is not None:
-            self.cell_size = cell_size
-        self.cell_colors = [[self.default_color for _ in range(self._row_columns(row))] for row in range(rows)]
-        self.cell_ids = [[None for _ in range(self._row_columns(row))] for row in range(rows)]
-        self.config(width=columns * self.cell_size, height=rows * self.cell_size)
-        self._draw_grid()
-
-    def to_image(self):
-        """Render the current grid to a PIL Image (one pixel per cell).
-
-        Since even rows are indented by half a cell, this doubles the
-        horizontal resolution so the offset can be represented as a whole
-        pixel shift.
-        """
-        from PIL import Image
-
-        image = Image.new("RGB", (self.columns * 2, self.rows), self.default_color)
-        pixels = image.load()
-        for row in range(self.rows):
-            shift = 0 if row % 2 == 0 else 1
-            for col, color in enumerate(self.cell_colors[row]):
-                rgb = self._hex_to_rgb(color)
-                x = shift + col * 2
-                pixels[x, row] = rgb
-                pixels[x + 1, row] = rgb
-        return image
-
-    @staticmethod
-    def _hex_to_rgb(hex_color):
-        hex_color = hex_color.lstrip("#")
-        return tuple(int(hex_color[i:i + 2], 16) for i in (0, 2, 4))
-
+        col = (x - self._row_offset(row)) // self.cell_size
+        if not 0 <= col < self._row_columns(row):
+            return
+        index = self._index(row, col)
+        if index >= len(self.bubbles) or self.bubbles[index] == code:
+            return # No level loaded, or nothing to change
+        self.bubbles[index] = code
+        self._draw_bubble(row, col)
+        if self.on_paint is not None:
+            self.on_paint(index, code)

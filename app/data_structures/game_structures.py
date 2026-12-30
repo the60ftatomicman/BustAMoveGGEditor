@@ -1,5 +1,6 @@
 
 from app.file_io.file_io import parse_rom
+from app.file_io.ips import build_ips
 from app.file_io.offset import UniversalOffset,BackgroundTableOffset,PaletteTableOffset
 from app.file_io.level_parser import LevelParse,CONST_LEVEL_HEIGHT,CONST_LEVEL_WIDTH
 from app.file_io.export_formats import JSONExport_Game
@@ -36,6 +37,8 @@ class Struct_Background:
 #   
 #
 #
+LEVEL_BUBBLE_COUNT = 68 # 9 rows, alternating 8 and 7 bubbles
+
 class Struct_Level():
     def __init__(self,index:int=None,offset:UniversalOffset=None,background:Struct_Background=None,bubbles=None):
         # Static Elements
@@ -50,7 +53,17 @@ class Struct_Level():
         return self.background.getBGCode()
     def setBackgroundCode(self,bgIdx:str=None):
         return self.background.setBGCode(bgIdx)
-    
+
+    def setBubble(self,index:int,code:str):
+        """Change one bubble. The 2 digits after the grid are a spacer byte, so they can't be set."""
+        if not 0 <= index < LEVEL_BUBBLE_COUNT:
+            print(f"Struct_Level: bubble index must be 0 -> {LEVEL_BUBBLE_COUNT-1}")
+            return
+        # Copy the list, otherwise the original value we compare against changes too
+        bubbles = list(self.bubbles.data)
+        bubbles[index] = code
+        self.bubbles.data = bubbles
+
     def getBubblesAsAsciiDiagram(self):
         bubbles = self.bubbles.data
         result  = "    1 2 3 4 5 6 7 8 \r\n"
@@ -115,8 +128,8 @@ class Struct_Game():
             self.levels.append(Struct_Level(index=lvlidx,offset=parsedLevel.offset,background=structBG,bubbles=parsedLevel.bubbles))
 
     def getLevelByIndex(self,index:int=1)->Struct_Level:
-        if index < 1:
-            print(f"Struct_Game: to print a level, use {CONST_LEVEL_MIN} -> {(CONST_LEVEL_MAX-1)}")
+        if not LEVEL_MIN <= index <= LEVEL_MAX:
+            print(f"Struct_Game: to get a level, use {LEVEL_MIN} -> {LEVEL_MAX}")
             return None
         else:
             return self.levels[index-1]
@@ -156,10 +169,24 @@ class Struct_Game():
         rt.rompath = self.rom_path
         return asdict(rt)
 
-    def to_ips_patch(self):
-        data  = "IPS PATCH\n"
+    def getChangedBytes(self) -> dict:
+        """Every byte that differs from the loaded ROM, as {rom offset: new byte value}."""
+        changes = {}
+        def compare(offset:UniversalOffset,original:str,current:str):
+            for i, (old, new) in enumerate(zip(bytes.fromhex(original), bytes.fromhex(current))):
+                if old != new:
+                    changes[offset.getInt() + i] = new
+
         for level in self.levels:
-            if level.background.isModified():
-                data += f"{level.background.offset.getHex()}::{level.getBackgroundCode()}\n"
-        data += "END"
-        return data
+            background = level.background
+            compare(background.offset, background.bgIdx.original, background.bgIdx.data)
+            # Only the bubbles, not the spacer byte that follows them
+            compare(level.offset,
+                    "".join(level.bubbles.original[:LEVEL_BUBBLE_COUNT]),
+                    "".join(level.bubbles.data[:LEVEL_BUBBLE_COUNT]))
+        for entry in self.palette:
+            compare(entry.offset, "".join(entry.color.original.toGGTuple()), "".join(entry.color.data.toGGTuple()))
+        return changes
+
+    def to_ips_patch(self) -> bytes:
+        return build_ips(self.getChangedBytes())

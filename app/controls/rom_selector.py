@@ -39,6 +39,8 @@ class rom_selector(section):
             title='Open a ROM file',
             initialdir=DEFAULT_FILEPATH,
             filetypes=ROM_FILETYPES)
+        if not fn: # Dialog was cancelled, keep whatever is loaded
+            return
         self.value.set(fn)
         self.element_input.event_generate("<<RomChanged>>")
         
