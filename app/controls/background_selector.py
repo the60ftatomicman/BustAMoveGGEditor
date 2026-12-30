@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 import tkinter as tk
 from tkinter import ttk
-
+from app.controls.section import section
 
 @dataclass
 class Background:
     code: str
     description: str
 
-DEFAULT_BACKGROUND = "Granite blocks"
+DEFAULT_BACKGROUND = "00"
 BACKGROUND_TOTAL = [
     Background(code="00", description="Granite blocks"),
     Background(code="01", description="Starry sky"),
@@ -27,37 +27,32 @@ BACKGROUND_TOTAL = [
     Background(code="0E", description="Gears and Chains"),
     Background(code="0F", description="Roses")
 ]
-BACKGROUND_LOOKUP = {bg.description: bg.code for bg in BACKGROUND_TOTAL}
-BACKGROUND_OPTIONS= [bg.description for bg in BACKGROUND_TOTAL]
+BACKGROUND_LOOKUP     = {bg.code        : bg.description for bg in BACKGROUND_TOTAL}
+BACKGROUND_LOOKUP_REV = {bg.description : bg.code        for bg in BACKGROUND_TOTAL}
+BACKGROUND_OPTIONS    = [bg.description                  for bg in BACKGROUND_TOTAL]
 
-class background_selector():
-    def __init__(self,parentFrame:tk.Frame=None):
-        self.selection = tk.StringVar(value=DEFAULT_BACKGROUND)
-        self.value     = tk.StringVar(value=BACKGROUND_LOOKUP[DEFAULT_BACKGROUND])
-        self.frame     = None
-        if parentFrame is None:
-            print("No parent frame provided for background selector. Skipping background selector creation.")
-        else:
-            self.frame = tk.Frame(parentFrame)
-            self.frame.pack(side=tk.LEFT, padx=(0, 16))
+class background_selector(section):
+    def __init__(self,parentFrame:tk.Frame=None,r:int=0,c:int=0):
+        super().__init__(name=self.__class__.__name__,parentFrame=parentFrame,r=r,c=c)
 
-            tk.Label(self.frame, text="Backgrounds:").grid(row=0, column=0, sticky="w")
-            self.element = ttk.Combobox(
-                self.frame,
-                textvariable=self.selection,
-                values=BACKGROUND_OPTIONS,
-                width=4,
-                state="readonly",
-            )
-            self.element.grid(row=0, column=1, sticky="w", padx=(4, 0))
+        self.selection = tk.StringVar(value=BACKGROUND_LOOKUP[DEFAULT_BACKGROUND])
+        self.value     = tk.StringVar(value=DEFAULT_BACKGROUND)
+        
+        tk.Label(self.frame, text="Backgrounds:").grid(row=0, column=0)
+        self.element = ttk.Combobox(
+            self.frame,
+            textvariable=self.selection,
+            values=BACKGROUND_OPTIONS,
+            width=max(len(opts) for opts in BACKGROUND_OPTIONS),
+            state="readonly"
+        )
+        self.element.grid(row=0, column=1)
+        background_name_label = tk.Label(self.frame, textvariable=self.value)
+        background_name_label.grid(row=0, column=2)
 
-            background_name_label = tk.Label(self.frame, textvariable=self.selection, anchor="w")
-            background_name_label.grid(row=1, column=0, columnspan=2, sticky="w")
-
-    def on_changed(self, event,p:str):
-        print(f"Background selection changed: {self.selection.get()} (triggered by {p})")
-        selected_description = self.selection.get()
-        selected_code = BACKGROUND_LOOKUP[selected_description]
+    def on_changed(self,bgIdx:str=None):
+        selected_code = bgIdx if bgIdx != None else BACKGROUND_LOOKUP_REV[self.selection.get()]
         self.value.set(selected_code)
+        selected_description = BACKGROUND_LOOKUP.get(self.value.get(), "Unknown background")
         self.selection.set(selected_description)
         
