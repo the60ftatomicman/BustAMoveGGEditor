@@ -1,6 +1,7 @@
 """Main application window for the level editor."""
 import tkinter as tk
 
+from app.controls.patch_loader import patch_loader
 from app.controls.patch_saver import patch_saver
 from app.controls.palette_selector import palette_selector
 from app.data_structures.game_structures import Struct_Game
@@ -59,7 +60,8 @@ class EditorApp(tk.Tk):
         self.cellsize_control   = gridsize_selector(self.frame_toolbar,r=2,c=0)
         self.cellsize_control.element.bind("<<ComboboxSelected>>", self._on_cell_size_changed)
 
-        self.patch_control = patch_saver(self.frame_toolbar,r=2,c=1,get_game=lambda: self.game)
+        self.patch_load_control = patch_loader(self.frame_toolbar,r=3,c=0,get_game=lambda: self.game,on_loaded=self._show_game)
+        self.patch_control = patch_saver(self.frame_toolbar,r=3,c=1,get_game=lambda: self.game)
 
     def _build_canvas(self):
         self.frame_canvas = tk.Frame(self, padx=8, pady=8,borderwidth=2, relief="ridge")
@@ -93,19 +95,21 @@ class EditorApp(tk.Tk):
 
     def _on_rom_changed(self,_event):
         rp = self.rom_select_control.getRomPath()
-        print(f"ROM file was changed to [{rp}]")
         self.game = Struct_Game(rp)
 
         self.level_control.set_options(self.game.levels)
         self.level_control.on_changed(1)
+        self._show_game()
 
-        self.background_control.on_changed(bgIdx=self.game.getLevelByIndex(1).getBackgroundCode())
+    def _show_game(self):
+        """Refresh everything on screen from the game, keeping the selected level."""
+        lvl = self.game.getLevelByIndex(self.level_control.value.get())
+        self.background_control.on_changed(bgIdx=lvl.getBackgroundCode())
         self.palette_control.set_colors(self.game.palette)
         self.bubble_select_control.set_palette(self.game.palette)
         self._show_level_bubbles()
 
     def _on_level_selection(self,_event):
-        print(f"Switching LVL")
         self.level_control.on_changed()
         lvl = self.game.getLevelByIndex(self.level_control.value.get())
         self.background_control.on_changed(bgIdx=lvl.getBackgroundCode())
@@ -126,7 +130,6 @@ class EditorApp(tk.Tk):
         self._show_level_bubbles()
 
     def _on_bg_selection(self,_event):
-        print(f"Switching BG")
         self.background_control.on_changed()
         if self.game is None: # No ROM loaded yet
             return

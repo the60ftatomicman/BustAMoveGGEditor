@@ -1,6 +1,5 @@
-from dataclasses import dataclass
 import tkinter as tk
-from tkinter import ttk,colorchooser
+from tkinter import colorchooser
 from app.controls.section import section
 from app.data_structures.color_structure import Colors
 from PIL import Image, ImageDraw, ImageTk
@@ -51,7 +50,6 @@ class palette_selector(section):
     def _generate_sprite(self,color):
         image = Image.new("RGBA", (SWATCH_SPRITE_SIZE, SWATCH_SPRITE_SIZE), (0, 0, 0, 0))
         draw  = ImageDraw.Draw(image)
-        print(color)
         draw.rectangle(xy=(0,0,SWATCH_SPRITE_SIZE,SWATCH_SPRITE_SIZE),fill=color)
         return image
 

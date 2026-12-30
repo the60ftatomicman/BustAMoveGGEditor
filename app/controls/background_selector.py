@@ -53,6 +53,6 @@ class background_selector(section):
     def on_changed(self,bgIdx:str=None):
         selected_code = bgIdx if bgIdx != None else BACKGROUND_LOOKUP_REV[self.selection.get()]
         self.value.set(selected_code)
-        selected_description = BACKGROUND_LOOKUP[self.value.get()]
+        selected_description = BACKGROUND_LOOKUP.get(self.value.get(), "Unknown background")
         self.selection.set(selected_description)
         

@@ -24,10 +24,8 @@ The ROM file is only ever read.
 | `app/file_io/offset.py` | Works out ROM offsets for levels, backgrounds and colors |
 | `app/file_io/file_io.py` | `parse_rom` reads bytes from the ROM as a list of hex strings |
 | `app/file_io/level_parser.py` | Reads one level and splits its bytes into bubbles |
-| `app/file_io/ips.py` | Turns changed bytes into an IPS file |
-| `app/file_io/export_formats.py` | Data classes for a JSON export (not filled in yet) |
+| `app/file_io/ips.py` | Builds IPS files from changed bytes, and applies them |
 | `app/controls/` | One file per UI control. Most extend `section`, which makes the bordered frame |
-| `app/config/standard.json` | Not read by any code. The offsets in use are the constants in `offset.py` |
 
 ## Events
 
@@ -39,12 +37,15 @@ The ROM file is only ever read.
 | Picks a grid size | `_on_cell_size_changed` | Resizes the grid and the window |
 | Edits a palette color | `_on_palette_changed` | `palette_selector.py` updates the color in `Struct_Game`, then the bubbles are redrawn |
 | Picks a bubble | `_on_bubble_selected` | Sets what the grid paints with |
-| Saves a patch | Handled in `patch_saver.py` | Writes `to_ips_patch()` to the chosen file |
+| Opens a patch | `_show_game` | `patch_loader.py` calls `load_ips_patch`, then everything on screen is refreshed |
+| Saves a patch | Handled in `patch_saver.py` | Writes the `.ips`, then applies it to a copy of the ROM to write the `.gg` |
 | Paints or erases | `_on_bubble_painted` | Calls `setBubble` on the level in `Struct_Game` |
 
 ## Things to know
 
 - **Patches are relative to the loaded ROM.** `getChangedBytes` compares each value with what was first read.
+  `load_ips_patch` sets current values only, so the originals still come from the ROM.
+- **Loaded patches can change bytes the editor doesn't show.** `other_changes` keeps them so saving doesn't lose them.
 - **Levels start at 1.** Use `game.getLevelByIndex(1)` for level 1. `game.levels` is a normal list, so `levels[1]` is level 2.
 - **ROM bytes are strings.** `parse_rom` returns values like `"0F"`, not integers.
 - **Bubbles are a flat list of 70 hex digits.** The first 68 are the grid. The last 2 are a

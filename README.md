@@ -1,6 +1,6 @@
 Bust-A-Move GG Editor
 This tool will let you "paint" levels for Bust-A-Move GG as well as select which background you wish to use.<br>
-It will generate an IPS file for this ROM.
+It will generate an IPS file and a patched copy of the ROM.
 
 All the features below work, and a patched ROM has been tested in an emulator. See [docs/TODO.md](docs/TODO.md) for
 open questions and cleanup.
@@ -36,12 +36,16 @@ The `roms/` folder is ignored by git, so it is a safe place to keep your ROM.
 5) Pick a bubble from the **Bubble** list, then click or drag on the grid to paint it. Right click or drag to erase.
    Special bubbles have a letter: F for fire, W for water, L for lightning. `?` is probably a random bubble.
 6) **Grid size** changes how large the bubble grid is drawn.
-7) Click **Save IPS Patch** to save your changes, then apply the patch to a copy of your ROM with any IPS patcher.
+7) To carry on from an earlier patch, open the original ROM, then click **Open IPS Patch**. This replaces any changes
+   you have made since opening the ROM.
+8) Click **Save Patch and ROM** to save your changes. You get two files with the same name: an `.ips` patch to share,
+   and a `.gg` ROM with the changes already applied, ready to play.
 
-The editor never writes to your ROM. Good to know:
+The editor never writes to the ROM you opened. Good to know:
 - Save before you close the editor or open another ROM. It doesn't warn you about unsaved changes.
-- To carry on later, open your patched ROM. The next patch will only hold the changes made since then, so apply it
-  to that patched ROM, not the original.
+- Carry on from your `.ips` with the original ROM, rather than from the patched `.gg`. Then the next patch holds all of
+  your changes. If you open the patched `.gg` instead, the next patch only holds the newer changes and needs that `.gg`.
+- An IPS file doesn't say which ROM it was made for, so check that you opened the right one first.
 
 ## More documentation ##
 - [docs/architecture.md](docs/architecture.md) - how the code fits together

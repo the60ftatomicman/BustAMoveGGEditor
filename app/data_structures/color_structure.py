@@ -166,10 +166,3 @@ class Colors:
         a str with rgb
         """
         return f"#{self.red[ColorType.HEXRGB]}{self.green[ColorType.HEXRGB]}{self.blue[ColorType.HEXRGB]}"
-##
-## Test
-##
-
-#colorTest = colors()
-#colorTest.fromRGBInt(255,23,55)
-#print(colorTest)

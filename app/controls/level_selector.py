@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 import tkinter as tk
 from tkinter import ttk
 from app.controls.section import section
@@ -35,6 +34,5 @@ class level_selector(section):
         self.value.set(DEFAULT_LEVEL)
 
     def on_changed(self,level_index:int=None):
-        print(f"Level selection changed. Current: {self.value.get()} Override: {level_index}")
         value  = level_index if level_index is not None else self.value.get()
         self.value.set(value)

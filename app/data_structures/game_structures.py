@@ -1,11 +1,10 @@
+from pathlib import Path
 
 from app.file_io.file_io import parse_rom
-from app.file_io.ips import build_ips
+from app.file_io.ips import build_ips,apply_ips
 from app.file_io.offset import UniversalOffset,BackgroundTableOffset,PaletteTableOffset
 from app.file_io.level_parser import LevelParse,CONST_LEVEL_HEIGHT,CONST_LEVEL_WIDTH
-from app.file_io.export_formats import JSONExport_Game
 from app.data_structures.trackable_data import TrackableData
-from dataclasses import asdict
 from app.data_structures.color_structure import Colors
 #
 #
@@ -110,6 +109,7 @@ class Struct_Game():
         self.levels      = []
         self.palette     = []
         self.backgrounds = [] 
+        self.other_changes = {} # From a loaded patch, for bytes the editor doesn't show
         self._setBackgrounds()
         self._setPalette()
         self._setLevels()
@@ -147,7 +147,6 @@ class Struct_Game():
         for i in range(1, 15):
             paletteOffset = PaletteTableOffset(i)
             parsedPalette = parse_rom(self.rom_path,start=paletteOffset.getHex(),distance=paletteOffset.CONST_OFFSET_PL_LENGTH)
-            print(parsedPalette)
             color = Colors()
             color.fromGameGearBytes(parsedPalette[1],parsedPalette[0])
             struct = Struct_Palette(paletteOffset,color)
@@ -164,14 +163,9 @@ class Struct_Game():
         rt += f"\r\nLevels are TOO verbose to list!"
         return rt
 
-    def toJSON(self):
-        rt = JSONExport_Game()
-        rt.rompath = self.rom_path
-        return asdict(rt)
-
     def getChangedBytes(self) -> dict:
         """Every byte that differs from the loaded ROM, as {rom offset: new byte value}."""
-        changes = {}
+        changes = dict(self.other_changes)
         def compare(offset:UniversalOffset,original:str,current:str):
             for i, (old, new) in enumerate(zip(bytes.fromhex(original), bytes.fromhex(current))):
                 if old != new:
@@ -187,6 +181,33 @@ class Struct_Game():
         for entry in self.palette:
             compare(entry.offset, "".join(entry.color.original.toGGTuple()), "".join(entry.color.data.toGGTuple()))
         return changes
+
+    def load_ips_patch(self,patch:bytes):
+        """
+        Replace all current edits with the ones in a patch. The original values stay those
+        of the loaded ROM. Raises ValueError or OSError, before changing anything, if it can't.
+        """
+        rom      = Path(self.rom_path).read_bytes()
+        patched  = apply_ips(rom, patch)
+        editable = set()
+        def read(offset:UniversalOffset,length:int) -> str:
+            start = offset.getInt()
+            editable.update(range(start, start + length))
+            return patched[start:start+length].hex().upper()
+
+        for level in self.levels:
+            level.setBackgroundCode(read(level.background.offset, 1))
+            spacer = level.bubbles.original[LEVEL_BUBBLE_COUNT:]
+            level.bubbles.data = list(read(level.offset, LEVEL_BUBBLE_COUNT // 2)) + spacer
+        for entry in self.palette:
+            color_bytes = read(entry.offset, 2)
+            color = Colors()
+            color.fromGameGearBytes(color_bytes[2:], color_bytes[:2])
+            entry.color.data = color
+        # Keep everything else in the patch, so that saving doesn't lose it
+        self.other_changes = {
+            i: new for i, (old, new) in enumerate(zip(rom, patched)) if old != new and i not in editable
+        }
 
     def to_ips_patch(self) -> bytes:
         return build_ips(self.getChangedBytes())
